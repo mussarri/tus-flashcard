@@ -1864,6 +1864,33 @@ export class AdminService {
     };
   }
 
+  async getKnowledgePointById(id: string) {
+    const knowledgePoint = await this.prisma.knowledgePoint.findUnique({
+      where: { id },
+      include: {
+        lesson: true,
+        topic: true,
+        subtopic: true,
+        flashcards: {
+          select: {
+            id: true,
+            front: true,
+            back: true,
+            cardType: true,
+            approvalStatus: true,
+          },
+          orderBy: { createdAt: 'desc' },
+        },
+      },
+    });
+
+    if (!knowledgePoint) {
+      throw new NotFoundException(`Knowledge point ${id} not found`);
+    }
+
+    return knowledgePoint;
+  }
+
   /**
    * Get knowledge points for review with similarity matches
    * @param batchId - Optional batch ID to filter by
@@ -2884,21 +2911,29 @@ export class AdminService {
   }
 
   /**
-   * Delete flashcard
+   * Delete a flashcard and its source knowledge point, if present.
+   * Deleting the knowledge point also cascades to its other flashcards.
    */
   async deleteFlashcard(id: string) {
     this.logger.log(`Deleting flashcard: ${id}`);
 
-    const flashcard = await this.prisma.flashcard.findUnique({
-      where: { id },
-    });
+    await this.prisma.$transaction(async (tx) => {
+      const flashcard = await tx.flashcard.findUnique({
+        where: { id },
+        select: { knowledgePointId: true },
+      });
 
-    if (!flashcard) {
-      throw new NotFoundException(`Flashcard ${id} not found`);
-    }
+      if (!flashcard) {
+        throw new NotFoundException(`Flashcard ${id} not found`);
+      }
 
-    await this.prisma.flashcard.delete({
-      where: { id },
+      if (flashcard.knowledgePointId) {
+        await tx.knowledgePoint.delete({
+          where: { id: flashcard.knowledgePointId },
+        });
+      } else {
+        await tx.flashcard.delete({ where: { id } });
+      }
     });
 
     this.logger.log(`Flashcard ${id} deleted`);

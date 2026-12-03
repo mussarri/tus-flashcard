@@ -177,6 +177,43 @@ describe('TopicExplanationService', () => {
     );
   });
 
+  it('lists explanations when the image migration has not run yet', async () => {
+    const prisma = {
+      topicExplanation: {
+        findMany: jest
+          .fn()
+          .mockResolvedValue([{ id: 'ex-1', title: 'Başlık' }]),
+        count: jest.fn().mockResolvedValue(1),
+      },
+      $transaction: jest
+        .fn()
+        .mockRejectedValueOnce({
+          code: 'P2022',
+          meta: { column: 'TopicExplanation.imageAssetId' },
+        })
+        .mockImplementation(async (operations: Promise<unknown>[]) =>
+          Promise.all(operations),
+        ),
+    };
+    const service = new TopicExplanationService(
+      prisma as never,
+      {} as never,
+      {} as never,
+    );
+    expect(await service.listForStudy()).toEqual({
+      items: [{ id: 'ex-1', title: 'Başlık', imageAssetId: null }],
+      total: 1,
+      page: 1,
+      pageSize: 20,
+    });
+    expect(prisma.topicExplanation.findMany).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        select: expect.not.objectContaining({ imageAssetId: true }) as unknown,
+      }),
+    );
+  });
+
   it('filters and paginates the admin list', async () => {
     const prisma = {
       topicExplanation: {

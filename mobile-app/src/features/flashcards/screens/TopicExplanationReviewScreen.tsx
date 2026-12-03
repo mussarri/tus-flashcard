@@ -1,21 +1,25 @@
 import React, { useEffect, useState } from 'react';
+import { isAxiosError } from 'axios';
 import {
   ActivityIndicator,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { flashcardApiService } from '../services';
 import { TopicExplanation, TopicExplanationCatalog } from '../types';
+import ZoomableExplanationImage from '../components/ZoomableExplanationImage';
 
 const PAGE_SIZE = 20;
 
 export default function TopicExplanationReviewScreen() {
   const params = useLocalSearchParams<{ lessonId?: string }>();
+  const insets = useSafeAreaInsets();
   const [catalog, setCatalog] = useState<TopicExplanationCatalog | null>(null);
   const [lessonId, setLessonId] = useState(params.lessonId || '');
   const [topicId, setTopicId] = useState('');
@@ -51,8 +55,12 @@ export default function TopicExplanationReviewScreen() {
       setItems(result.items);
       setTotal(result.total);
       setIndex((current) => current === null ? null : Math.min(current, Math.max(result.items.length - 1, 0)));
-    }).catch(() => {
-      if (active) setError('Konu anlatımları yüklenemedi.');
+    }).catch((cause: unknown) => {
+      if (!active) return;
+      const status = isAxiosError(cause) ? cause.response?.status : undefined;
+      setError(status
+        ? `Konu anlatımları yüklenemedi (HTTP ${status}).`
+        : 'Konu anlatımları yüklenemedi. Sunucu bağlantısını kontrol edin.');
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [lessonId, topicId, page, reload]);
@@ -87,8 +95,6 @@ export default function TopicExplanationReviewScreen() {
       <View style={styles.header}>
         <Text style={styles.heading}>Konu anlatımı tekrarı</Text>
       </View>
-      {index !== null && <Pressable onPress={() => setIndex(null)} accessibilityRole="button" style={styles.backButton}><Text style={styles.backText}>‹ Listeye dön</Text></Pressable>}
-      {index === null && <>
       <Text style={styles.intro}>Ders ve konu seç, okumak istediğin anlatıma dokun.</Text>
       {catalogError && <Pressable onPress={() => setReload((value) => value + 1)}><Text style={styles.error}>{catalogError} Tekrar dene</Text></Pressable>}
       <Text style={styles.filterLabel}>Ders</Text>
@@ -101,13 +107,12 @@ export default function TopicExplanationReviewScreen() {
         <Pressable onPress={() => chooseTopic('')} style={[styles.chip, !topicId && styles.selectedChip]}><Text style={[styles.chipText, !topicId && styles.selectedChipText]}>Tümü</Text></Pressable>
         {visibleTopics.map((topic) => <Pressable key={topic.id} onPress={() => chooseTopic(topic.id)} style={[styles.chip, topicId === topic.id && styles.selectedChip]}><Text style={[styles.chipText, topicId === topic.id && styles.selectedChipText]}>{topic.displayName || topic.name}</Text></Pressable>)}
       </ScrollView>
-      </>}
 
       {loading ? <ActivityIndicator style={styles.loading} size="large" /> : error ? (
         <View style={styles.center}><Text style={styles.error}>{error}</Text><Pressable onPress={() => setReload((value) => value + 1)}><Text style={styles.retry}>Tekrar dene</Text></Pressable></View>
       ) : items.length === 0 ? (
-        <View style={styles.center}><Text style={styles.empty}>Bu seçimde onaylı konu anlatımı bulunamadı.</Text></View>
-      ) : index === null ? (
+        <View style={styles.center}><Text style={styles.empty}>Bu konuda henüz onaylı konu anlatımı bulunmuyor.</Text></View>
+      ) : (
         <>
           <Text style={styles.listCount}>{total} anlatım</Text>
           <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
@@ -125,21 +130,29 @@ export default function TopicExplanationReviewScreen() {
             <Pressable onPress={() => setPage((value) => value + 1)} disabled={page * PAGE_SIZE >= total} style={[styles.navButton, page * PAGE_SIZE >= total && styles.disabled]}><Text style={styles.navText}>Sonraki sayfa</Text></Pressable>
           </View>
         </>
-      ) : current ? (
-        <>
-          <Text style={styles.position}>{position} / {total}</Text>
-          <ScrollView style={styles.card} contentContainerStyle={styles.cardContent}>
-            <Text style={styles.context}>{current.lesson?.displayName || current.lesson?.name || 'Ders'} · {current.topic?.displayName || current.topic?.name || 'Konu'}</Text>
-            <Text style={styles.title}>{current.title}</Text>
-            <Text style={styles.body}>{current.content}</Text>
-            {current.imageAssetId && <Image source={{ uri: `${(process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000').replace(/\/$/, '')}/api/student/flashcards/visual-assets/${current.imageAssetId}` }} style={{ width: '100%', height: 260, marginTop: 16 }} contentFit="contain" accessibilityLabel="Konu anlatımı görseli" />}
-          </ScrollView>
-          <View style={styles.navigation}>
-            <Pressable onPress={previous} disabled={position <= 1} style={[styles.navButton, position <= 1 && styles.disabled]}><Text style={styles.navText}>Önceki</Text></Pressable>
-            <Pressable onPress={next} disabled={position >= total} style={[styles.navButton, position >= total && styles.disabled]}><Text style={styles.navText}>Sonraki</Text></Pressable>
+      )}
+      <Modal visible={index !== null} animationType="slide" onRequestClose={() => setIndex(null)}>
+        <View style={[styles.reader, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 12 }]}>
+          <View style={styles.readerHeader}>
+            <Pressable onPress={() => setIndex(null)} accessibilityRole="button"><Text style={styles.backText}>‹ Listeye dön</Text></Pressable>
+            <Text style={styles.position}>{position} / {total}</Text>
           </View>
-        </>
-      ) : null}
+          {loading ? <ActivityIndicator style={styles.center} size="large" /> : error ? (
+            <View style={styles.center}><Text style={styles.error}>{error}</Text><Pressable onPress={() => setReload((value) => value + 1)}><Text style={styles.retry}>Tekrar dene</Text></Pressable></View>
+          ) : current ? (
+            <ScrollView key={current.id} style={styles.card} contentContainerStyle={styles.cardContent}>
+              <Text style={styles.context}>{current.lesson?.displayName || current.lesson?.name || 'Ders'} · {current.topic?.displayName || current.topic?.name || 'Konu'}</Text>
+              <Text style={styles.title}>{current.title}</Text>
+              <Text style={styles.body}>{current.content}</Text>
+              {current.imageAssetId && <ZoomableExplanationImage imageAssetId={current.imageAssetId} />}
+            </ScrollView>
+          ) : null}
+          <View style={styles.navigation}>
+            <Pressable onPress={previous} disabled={loading || position <= 1} style={[styles.navButton, (loading || position <= 1) && styles.disabled]}><Text style={styles.navText}>Önceki</Text></Pressable>
+            <Pressable onPress={next} disabled={loading || position >= total} style={[styles.navButton, (loading || position >= total) && styles.disabled]}><Text style={styles.navText}>Sonraki</Text></Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -149,7 +162,6 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 18 },
   heading: { color: '#111827', fontSize: 22, fontWeight: '700' },
   intro: { color: '#64748b', marginTop: 8, marginBottom: 18 },
-  backButton: { marginTop: 14, marginBottom: 16, alignSelf: 'flex-start' },
   backText: { color: '#0f766e', fontSize: 16, fontWeight: '700' },
   filterLabel: { color: '#334155', fontWeight: '700', marginBottom: 6 },
   filterRow: { flexGrow: 0, marginBottom: 14 },
@@ -170,8 +182,10 @@ const styles = StyleSheet.create({
   listTitle: { color: '#111827', fontSize: 17, fontWeight: '700' },
   listImage: { color: '#64748b', fontSize: 12, marginTop: 8 },
   pageLabel: { color: '#64748b', alignSelf: 'center' },
-  position: { textAlign: 'right', color: '#64748b', marginBottom: 8 },
-  card: { flex: 1, borderRadius: 16, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e2e8f0' },
+  reader: { flex: 1, backgroundColor: '#fff', paddingHorizontal: 18 },
+  readerHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: '#e2e8f0' },
+  position: { color: '#64748b' },
+  card: { flex: 1 },
   cardContent: { padding: 22, paddingBottom: 38 },
   context: { color: '#0f766e', fontWeight: '600', marginBottom: 12 },
   title: { color: '#111827', fontSize: 22, fontWeight: '700', marginBottom: 16 },

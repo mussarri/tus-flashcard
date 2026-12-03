@@ -20,19 +20,11 @@ export class VisualAssetService {
 
   constructor(private readonly configService: ConfigService) {
     this.assetsDir =
-      this.configService.get<string>('VISUAL_ASSETS_DIR') || './uploads/visual-assets';
-    this.ensureAssetsDirectory();
-  }
-
-  private async ensureAssetsDirectory() {
-    try {
-      await fs.mkdir(this.assetsDir, { recursive: true });
-      this.logger.log(`Visual assets directory ensured: ${this.assetsDir}`);
-    } catch (error) {
-      this.logger.error(
-        `Failed to create visual assets directory: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      this.configService.get<string>('VISUAL_ASSETS_DIR') ||
+      path.join(
+        this.configService.get<string>('UPLOAD_DIR') || './uploads',
+        'visual-assets',
       );
-    }
   }
 
   /**
@@ -43,7 +35,12 @@ export class VisualAssetService {
   ): Promise<UploadedVisualAsset> {
     try {
       // Validate file type
-      const allowedTypes = ['image/svg+xml', 'image/png', 'image/jpeg', 'image/jpg'];
+      const allowedTypes = [
+        'image/svg+xml',
+        'image/png',
+        'image/jpeg',
+        'image/jpg',
+      ];
       if (!allowedTypes.includes(file.mimetype)) {
         throw new BadRequestException(
           `Unsupported file type: ${file.mimetype}. Allowed: ${allowedTypes.join(', ')}`,
@@ -52,11 +49,14 @@ export class VisualAssetService {
 
       // Generate unique ID
       const assetId = uuidv4();
-      const extension = path.extname(file.originalname) || this.getExtensionFromMimeType(file.mimetype);
+      const extension =
+        path.extname(file.originalname) ||
+        this.getExtensionFromMimeType(file.mimetype);
       const fileName = `${assetId}${extension}`;
       const filePath = path.join(this.assetsDir, fileName);
 
       // Save file
+      await fs.mkdir(this.assetsDir, { recursive: true });
       await fs.writeFile(filePath, file.buffer);
 
       this.logger.log(`Visual asset saved: ${assetId} at ${filePath}`);

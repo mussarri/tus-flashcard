@@ -480,6 +480,34 @@ export const api = {
       };
     }>(`admin/knowledge-points${queryString ? `?${queryString}` : ""}`),
 
+  getKnowledgePoint: (id: string) =>
+    apiRequest<{ success: boolean; knowledgePoint: {
+      id: string;
+      fact: string;
+      source: string;
+      approvalStatus: string;
+      atomicityStatus: string;
+      isActive: boolean;
+      priority: number;
+      sourceCount: number;
+      examRelevance: number | null;
+      examPattern: string | null;
+      classificationConfidence: number | null;
+      rejectionReason: string | null;
+      createdAt: string;
+      updatedAt: string;
+      lesson: { id: string; name: string; displayName?: string };
+      topic: { id: string; name: string; displayName?: string } | null;
+      subtopic: { id: string; name: string; displayName?: string } | null;
+      flashcards: Array<{
+        id: string;
+        front: string;
+        back: string;
+        cardType: string;
+        approvalStatus: string;
+      }>;
+    } }>(`admin/knowledge-points/${id}`),
+
   extractKnowledgeForBatch: (batchId: string) =>
     apiRequest<{
       success: boolean;

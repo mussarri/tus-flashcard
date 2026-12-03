@@ -153,7 +153,11 @@ export default function FlashcardDetailPage() {
   };
 
   const handleDelete = async () => {
-    if (!confirm("Bu flashcard silinsin mi?")) {
+    if (
+      !confirm(
+        "Bu flashcard silinsin mi? Kaynak knowledge point varsa o ve aynı noktadan üretilen diğer flashcard'lar da silinir.",
+      )
+    ) {
       return;
     }
 

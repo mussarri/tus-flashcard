@@ -1,7 +1,8 @@
 import React from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Image } from 'expo-image';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { TopicExplanation } from '../types';
+import ZoomableExplanationImage from './ZoomableExplanationImage';
 
 interface Props {
   visible: boolean;
@@ -12,11 +13,10 @@ interface Props {
 }
 
 export default function TopicExplanationSheet({ visible, onDismiss, explanation, loading, error }: Props) {
+  const insets = useSafeAreaInsets();
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onDismiss}>
-      <View style={styles.overlay}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onDismiss} accessibilityLabel="Konu anlatımını kapat" />
-        <View style={styles.sheet}>
+    <Modal visible={visible} animationType="slide" onRequestClose={onDismiss}>
+      <View style={[styles.sheet, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }]}>
           <View style={styles.header}>
             <Text style={styles.heading}>Konu anlatımı</Text>
             <Pressable onPress={onDismiss} accessibilityRole="button" accessibilityLabel="Kapat">
@@ -37,18 +37,16 @@ export default function TopicExplanationSheet({ visible, onDismiss, explanation,
               )}
               <Text style={styles.title}>{explanation.title}</Text>
               <Text style={styles.body}>{explanation.content}</Text>
-              {explanation.imageAssetId && <Image source={{ uri: `${(process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3000').replace(/\/$/, '')}/api/student/flashcards/visual-assets/${explanation.imageAssetId}` }} style={styles.image} contentFit="contain" accessibilityLabel="Konu anlatımı görseli" />}
+              {explanation.imageAssetId && <ZoomableExplanationImage imageAssetId={explanation.imageAssetId} />}
             </ScrollView>
           ) : null}
-        </View>
       </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
-  sheet: { backgroundColor: '#fff', borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 20, height: '78%' },
+  sheet: { flex: 1, backgroundColor: '#fff', paddingHorizontal: 20 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   heading: { fontSize: 19, fontWeight: '700', color: '#111827' },
   close: { fontSize: 22, color: '#4b5563', padding: 4 },
@@ -59,5 +57,4 @@ const styles = StyleSheet.create({
   draft: { color: '#92400e', marginBottom: 12, fontWeight: '600' },
   title: { fontSize: 18, fontWeight: '700', color: '#111827', marginBottom: 12 },
   body: { fontSize: 16, lineHeight: 25, color: '#374151' },
-  image: { width: '100%', height: 260, marginTop: 16 },
 });

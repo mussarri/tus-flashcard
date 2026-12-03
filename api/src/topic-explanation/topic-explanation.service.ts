@@ -254,21 +254,13 @@ export class TopicExplanationService {
   }
 
   async studyCatalog() {
-    const visible = {
-      status: 'APPROVED' as const,
-      OR: [
-        { flashcards: { some: { approvalStatus: 'APPROVED' as const } } },
-        { originFlashcardId: null },
-      ],
-    };
     const [lessons, topics] = await Promise.all([
       this.prisma.lesson.findMany({
-        where: { topicExplanations: { some: visible } },
         select: { id: true, name: true, displayName: true },
         orderBy: { name: 'asc' },
       }),
       this.prisma.topic.findMany({
-        where: { topicExplanations: { some: visible } },
+        where: { status: 'ACTIVE' },
         select: { id: true, lessonId: true, name: true, displayName: true },
         orderBy: { name: 'asc' },
       }),
@@ -291,27 +283,47 @@ export class TopicExplanationService {
       ...(lessonId ? { lessonId } : {}),
       ...(topicId ? { topicId } : {}),
     };
-    const [items, total] = await this.prisma.$transaction([
-      this.prisma.topicExplanation.findMany({
-        where,
-        select: {
-          id: true,
-          title: true,
-          content: true,
-          imageAssetId: true,
-          status: true,
-          lessonId: true,
-          topicId: true,
-          lesson: { select: { name: true, displayName: true } },
-          topic: { select: { name: true, displayName: true } },
-        },
-        orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-      }),
-      this.prisma.topicExplanation.count({ where }),
-    ]);
-    return { items, total, page, pageSize };
+    const fetchPage = (includeImage: boolean) =>
+      this.prisma.$transaction([
+        this.prisma.topicExplanation.findMany({
+          where,
+          select: {
+            id: true,
+            title: true,
+            content: true,
+            ...(includeImage ? { imageAssetId: true as const } : {}),
+            status: true,
+            lessonId: true,
+            topicId: true,
+            lesson: { select: { name: true, displayName: true } },
+            topic: { select: { name: true, displayName: true } },
+          },
+          orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+        }),
+        this.prisma.topicExplanation.count({ where }),
+      ]);
+    try {
+      const [items, total] = await fetchPage(true);
+      return { items, total, page, pageSize };
+    } catch (error) {
+      const prismaError = error as {
+        code?: unknown;
+        meta?: { column?: unknown };
+      } | null;
+      const missingImageColumn =
+        prismaError?.code === 'P2022' &&
+        String(prismaError.meta?.column).includes('imageAssetId');
+      if (!missingImageColumn) throw error;
+      const [items, total] = await fetchPage(false);
+      return {
+        items: items.map((item) => ({ ...item, imageAssetId: null })),
+        total,
+        page,
+        pageSize,
+      };
+    }
   }
 
   async update(

@@ -3,6 +3,7 @@
 
 import { useState, useEffect } from "react";
 import { api } from "../../lib/api";
+import Link from "next/link";
 import {
   Brain,
   ChevronLeft,
@@ -685,9 +686,12 @@ export default function KnowledgePointsPage() {
                             ID: {kp.id.substring(0, 8)}
                           </span>
                         </div>
-                        <p className="text-base font-medium text-gray-900 leading-relaxed mb-3">
+                        <Link
+                          href={`/knowledge-points/${kp.id}`}
+                          className="block text-base font-medium text-gray-900 hover:text-blue-700 leading-relaxed mb-3"
+                        >
                           {kp.fact}
-                        </p>
+                        </Link>
                       </div>
                     </div>
 

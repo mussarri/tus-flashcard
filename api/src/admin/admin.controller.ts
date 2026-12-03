@@ -498,6 +498,12 @@ export class AdminController {
     }
   }
 
+  @Get('knowledge-points/:id')
+  async getKnowledgePointById(@Param('id', ParseUUIDPipe) id: string) {
+    const knowledgePoint = await this.adminService.getKnowledgePointById(id);
+    return { success: true, knowledgePoint };
+  }
+
   @Get('batches/:id/knowledge-points')
   async getKnowledgePointsForBatch(@Param('id') batchId: string) {
     try {

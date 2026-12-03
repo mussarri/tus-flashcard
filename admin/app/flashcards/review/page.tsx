@@ -177,7 +177,11 @@ export default function FlashcardsReviewPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this flashcard?")) {
+    if (
+      !confirm(
+        "Delete this flashcard? If it has a source knowledge point, that point and its other flashcards will also be deleted.",
+      )
+    ) {
       return;
     }
 
