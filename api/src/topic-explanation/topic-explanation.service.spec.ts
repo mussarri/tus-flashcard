@@ -109,6 +109,20 @@ describe('TopicExplanationService', () => {
     expect(await service.getForCard('card-1')).toBeNull();
   });
 
+  it('includes every active topic in the study catalog', async () => {
+    const lessons = [{ id: 'lesson-1', name: 'Anatomi' }];
+    const topics = [{ id: 'topic-1', lessonId: 'lesson-1', name: 'Konu' }];
+    const prisma = {
+      lesson: { findMany: jest.fn().mockResolvedValue(lessons) },
+      topic: { findMany: jest.fn().mockResolvedValue(topics) },
+    };
+    const service = new TopicExplanationService(prisma as never, {} as never, {} as never);
+
+    expect(await service.studyCatalog()).toEqual({ lessons, topics });
+    expect(prisma.lesson.findMany).toHaveBeenCalledWith(expect.not.objectContaining({ where: expect.anything() }) as unknown);
+    expect(prisma.topic.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { status: 'ACTIVE' } }));
+  });
+
   it('saves editor changes and approval together', async () => {
     const prisma = {
       topicExplanation: {

@@ -54,7 +54,7 @@ export default function TopicExplanationReviewScreen() {
       if (!active) return;
       setItems(result.items);
       setTotal(result.total);
-      setIndex((current) => current === null ? null : Math.min(current, Math.max(result.items.length - 1, 0)));
+      setIndex((current) => current === null || result.items.length === 0 ? null : Math.min(current, result.items.length - 1));
     }).catch((cause: unknown) => {
       if (!active) return;
       const status = isAxiosError(cause) ? cause.response?.status : undefined;
@@ -103,7 +103,7 @@ export default function TopicExplanationReviewScreen() {
         {catalog?.lessons.map((lesson) => <Pressable key={lesson.id} onPress={() => chooseLesson(lesson.id)} style={[styles.chip, lessonId === lesson.id && styles.selectedChip]}><Text style={[styles.chipText, lessonId === lesson.id && styles.selectedChipText]}>{lesson.displayName || lesson.name}</Text></Pressable>)}
       </ScrollView>
       <Text style={styles.filterLabel}>Konu</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterRow}>
+      <ScrollView style={styles.topicList} contentContainerStyle={styles.topicListContent} nestedScrollEnabled>
         <Pressable onPress={() => chooseTopic('')} style={[styles.chip, !topicId && styles.selectedChip]}><Text style={[styles.chipText, !topicId && styles.selectedChipText]}>Tümü</Text></Pressable>
         {visibleTopics.map((topic) => <Pressable key={topic.id} onPress={() => chooseTopic(topic.id)} style={[styles.chip, topicId === topic.id && styles.selectedChip]}><Text style={[styles.chipText, topicId === topic.id && styles.selectedChipText]}>{topic.displayName || topic.name}</Text></Pressable>)}
       </ScrollView>
@@ -114,7 +114,7 @@ export default function TopicExplanationReviewScreen() {
         <View style={styles.center}><Text style={styles.empty}>Bu konuda henüz onaylı konu anlatımı bulunmuyor.</Text></View>
       ) : (
         <>
-          <Text style={styles.listCount}>{total} anlatım</Text>
+          <Text style={styles.listCount}>{total} onaylı anlatım · {(page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, total)} gösteriliyor</Text>
           <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
             {items.map((item, itemIndex) => (
               <Pressable key={item.id} onPress={() => setIndex(itemIndex)} accessibilityRole="button" style={styles.listItem}>
@@ -165,6 +165,8 @@ const styles = StyleSheet.create({
   backText: { color: '#0f766e', fontSize: 16, fontWeight: '700' },
   filterLabel: { color: '#334155', fontWeight: '700', marginBottom: 6 },
   filterRow: { flexGrow: 0, marginBottom: 14 },
+  topicList: { flexGrow: 0, maxHeight: 150, marginBottom: 14 },
+  topicListContent: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { borderColor: '#cbd5e1', borderWidth: 1, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 8, marginRight: 8, backgroundColor: '#fff' },
   selectedChip: { borderColor: '#0f766e', backgroundColor: '#0f766e' },
   chipText: { color: '#334155' },

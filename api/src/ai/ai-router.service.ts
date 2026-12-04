@@ -41,7 +41,7 @@ export class AIRouterService {
    * Run an AI task with the configured provider
    * @param taskType - The AI task type to run
    * @param payload - Task-specific payload (may include batchId, pageId, topicId, knowledgePointId)
-   * @param overrideProvider - Kept for caller compatibility; routing uses OpenRouter.
+   * @param overrideProvider - Optional provider override for this call.
    */
   async runTask(
     taskType: AITaskType,
@@ -67,27 +67,8 @@ export class AIRouterService {
         `AI Config for ${taskType}: provider=${config.provider}, model=${config.model}, isActive=${config.isActive}`,
       );
 
-      // All AI tasks run through OpenRouter. Keep existing configs in sync.
-      const providerType: AIProviderType = 'OPENROUTER';
-      if (overrideProvider && overrideProvider !== providerType) {
-        this.logger.warn(
-          `Ignoring provider override ${overrideProvider} for ${taskType}; OpenRouter is required.`,
-        );
-      }
-      const effectiveModel =
-        taskType === AITaskType.EMBEDDING
-          ? 'openai/text-embedding-3-small'
-          : 'google/gemini-2.5-flash';
-
-      if (config.provider !== providerType || effectiveModel !== config.model) {
-        await this.prisma.aITaskConfig.update({
-          where: { taskType },
-          data: { provider: providerType, model: effectiveModel },
-        });
-        this.logger.warn(
-          `Auto-corrected AI config for ${taskType}: ${config.provider}/${config.model} -> ${providerType}/${effectiveModel}`,
-        );
-      }
+      const providerType = overrideProvider ?? config.provider;
+      const effectiveModel = config.model;
 
       // Get provider from registry
       const provider = this.providers.get(providerType);
@@ -228,6 +209,18 @@ export class AIRouterService {
           );
           result = questionResult.content;
           usage = questionResult.usage;
+          break;
+        }
+
+        case AITaskType.EXAM_QUESTION_ANALYSIS: {
+          const analysis = await provider.runText(
+            `TUS sınav sorusunu verilen doğru cevap ve bağlamla analiz et. Yalnızca geçerli JSON döndür. Türkçe yaz. Verilmeyen tıbbi bilgiyi uydurma. Şu alanları kullan: lesson, topic, subtopic, concepts (string dizisi), traps (option, reason, confusion nesneleri dizisi), explanationSuggestion, prerequisiteConcepts (string dizisi), prerequisiteReasoning, prerequisiteConfidence (0-1), patternType, patternConfidence (0-1), spotRule, optionAnalysis (option, structure, wouldBeCorrectIf, clinicalOutcome, examFrequency, confusionRisk, importance nesneleri dizisi), prerequisites (label, conceptHints nesneleri dizisi), spatialContext (string dizisi), clinicalCorrelation, examTrap (confusedWith, keyDifference). Emin olmadığın alanı atla.`,
+            JSON.stringify(taskPayload),
+            effectiveModel,
+            { ...options, responseFormat: 'json_object' },
+          );
+          result = analysis.content;
+          usage = analysis.usage;
           break;
         }
 

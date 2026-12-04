@@ -113,6 +113,13 @@ const PROVIDER_MODELS: Record<string, string[]> = {
   ],
 };
 
+const getModels = (taskType: string, provider: string) => {
+  const models = PROVIDER_MODELS[provider] || [];
+  return taskType === "EMBEDDING"
+    ? models.filter((model) => model.includes("embedding"))
+    : models.filter((model) => !model.includes("embedding"));
+};
+
 export default function AIConfigView({
   initialConfigs,
 }: {
@@ -143,15 +150,13 @@ export default function AIConfigView({
     if (field === 'provider') {
       const currentConfig = getConfig(taskType);
       const newProvider = value as string;
-      const newProviderModels = PROVIDER_MODELS[newProvider] || [];
+      const newProviderModels = getModels(taskType, newProvider);
       const currentModel = updatedEditing[taskType]?.model || currentConfig?.model;
 
       // If current model is not in the new provider's model list, set default model
       if (!newProviderModels.includes(currentModel || '')) {
         // Set first model from new provider as default
-        const defaultModel = taskType === "EMBEDDING" && newProvider === "OPENROUTER"
-          ? "openai/text-embedding-3-small"
-          : newProviderModels[0] || '';
+        const defaultModel = newProviderModels[0] || '';
         updatedEditing[taskType].model = defaultModel;
       }
     }
@@ -415,7 +420,11 @@ export default function AIConfigView({
                     }
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                   >
-                    {PROVIDER_MODELS[currentConfig?.provider || "OPENAI"]?.map(
+                    {currentConfig?.model &&
+                      !getModels(config.taskType, currentConfig.provider || "OPENAI").includes(currentConfig.model) && (
+                        <option value={currentConfig.model}>{currentConfig.model}</option>
+                      )}
+                    {getModels(config.taskType, currentConfig?.provider || "OPENAI").map(
                       (model) => (
                         <option key={model} value={model}>
                           {model}

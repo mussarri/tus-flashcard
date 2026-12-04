@@ -2176,6 +2176,9 @@ export class AdminController {
         `Failed to update AI config for ${taskType}: ${error instanceof Error ? error.message : 'Unknown error'}`,
         error instanceof Error ? error.stack : undefined,
       );
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new HttpException(
         `Failed to update AI config: ${error instanceof Error ? error.message : 'Unknown error'}`,
         500,

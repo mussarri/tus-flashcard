@@ -3335,88 +3335,19 @@ export class AdminService {
       dto.provider !== undefined ? dto.provider : existing.provider;
     let finalModel = dto.model !== undefined ? dto.model : existing.model;
 
-    // Validate provider-model compatibility
-    const openaiModels = [
-      // GPT-5.2 series
-      'gpt-5.2',
-      'gpt-5.2-chat-latest',
-      'gpt-5.2-codex',
-      'gpt-5.2-pro',
-      // GPT-5.1 series
-      'gpt-5.1',
-      'gpt-5.1-instant',
-      'gpt-5.1-thinking',
-      'gpt-5.1-pro',
-      'gpt-5.1-mini',
-      'gpt-5.1-nano',
-      'gpt-5.1-chat-latest',
-      'gpt-5.1-codex-max',
-      'gpt-5.1-codex',
-      // GPT-5 series
-      'gpt-5',
-      'gpt-5-chat-latest',
-      'gpt-5-codex',
-      'gpt-5-pro',
-      'gpt-5-mini',
-      'gpt-5-nano',
-      // GPT-4.1 series
-      'gpt-4.1',
-      'gpt-4.1-mini',
-      'gpt-4.1-nano',
-      // GPT-4o series
-      'gpt-4o',
-      'gpt-4o-mini',
-      'gpt-4o-2024-08-06',
-      'gpt-4o-2024-11-20',
-      'gpt-4o-2024-05-13',
-      // Reasoning models (o1 series)
-      'o1-preview',
-      'o1-mini',
-      // GPT-4 Turbo models
-      'gpt-4-turbo',
-      'gpt-4-turbo-preview',
-      'gpt-4-0125-preview',
-      'gpt-4-1106-preview',
-      // GPT-4 base
-      'gpt-4',
-      // GPT-3.5 models
-      'gpt-3.5-turbo',
-      'gpt-3.5-turbo-0125',
-      'gpt-3.5-turbo-1106',
-      // Realtime models
-      'gpt-realtime',
-      'gpt-realtime-mini',
-      'gpt-4o-realtime-preview',
-      'gpt-4o-mini-realtime-preview',
-      // Embedding models
-      'text-embedding-3-small',
-      'text-embedding-3-large',
-      'text-embedding-ada-002',
-    ];
-    const geminiModels = [
-      // Gemini 3 series (2025) - Latest models
-      'gemini-3-flash-preview',
-      'gemini-3-pro-preview',
-      // Gemini 2.5 series (2025) - Current supported models
-      'gemini-2.5-pro',
-      'gemini-2.5-flash',
-      'gemini-2.5-flash-lite',
-      // Embedding models
-      'text-embedding-004',
-      // Legacy models (still supported but deprecated)
-      'gemini-1.5-flash-002',
-      'gemini-1.5-pro',
-      'gemini-1.5-flash',
-      'gemini-pro',
-    ];
-
     // If provider changed without a model override, set a sane default
     if (dto.provider !== undefined && dto.model === undefined) {
       if (finalProvider === 'OPENAI') {
-        finalModel = 'gpt-4o';
+        finalModel =
+          taskType === AITaskType.EMBEDDING
+            ? 'text-embedding-3-small'
+            : 'gpt-4o';
       }
       if (finalProvider === 'GEMINI') {
-        finalModel = 'gemini-2.5-flash';
+        finalModel =
+          taskType === AITaskType.EMBEDDING
+            ? 'gemini-embedding-1.0'
+            : 'gemini-2.5-flash';
       }
       if (finalProvider === 'OPENROUTER') {
         finalModel =
@@ -3426,17 +3357,10 @@ export class AdminService {
       }
     }
 
-    if (finalProvider === 'OPENAI' && !openaiModels.includes(finalModel)) {
-      throw new BadRequestException(
-        `Model ${finalModel} is not compatible with provider OPENAI. Please select a valid OpenAI model.`,
-      );
+    if (!finalModel.trim()) {
+      throw new BadRequestException('Model is required.');
     }
 
-    if (finalProvider === 'GEMINI' && !geminiModels.includes(finalModel)) {
-      throw new BadRequestException(
-        `Model ${finalModel} is not compatible with provider GEMINI. Please select a valid Gemini model.`,
-      );
-    }
     if (
       finalProvider === 'OPENROUTER' &&
       !/^~?[a-z0-9-]+\/[a-z0-9._:-]+$/i.test(finalModel)
